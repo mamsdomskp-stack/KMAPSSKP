@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the school management system",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "headmaster", "staff", "parent", "student"] },
+        "createdAt": { "type": "string" },
+        "studentId": { "type": "string", "description": "Optional student ID for students" },
+        "gradeLevel": { "type": "string", "description": "Optional grade level for students" }
+      },
+      "required": ["uid", "email", "name", "role", "createdAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "An article written by a user",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string", "description": "UID of the author" },
+        "authorName": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "content", "authorId", "authorName", "status", "createdAt"]
+    },
+    "Homework": {
+      "title": "Homework",
+      "description": "Homework assignment for a class",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "subject": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["classId", "subject", "title", "description", "dueDate", "teacherId", "createdAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record for a class",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "classId": { "type": "string" },
+        "records": {
+          "type": "object",
+          "description": "Map of studentId to attendance status (present, absent, late)"
+        },
+        "teacherId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["date", "classId", "records", "teacherId", "createdAt"]
+    },
+    "Grade": {
+      "title": "Grade",
+      "description": "Academic record/grade for a student",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "subject": { "type": "string" },
+        "grade": { "type": "string" },
+        "date": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "comments": { "type": "string" },
+        "parentComments": { "type": "string", "description": "Comments added by parents" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "subject", "grade", "date", "teacherId", "createdAt"]
+    },
+    "Holiday": {
+      "title": "Holiday",
+      "description": "School holiday record",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "date", "createdAt"]
+    },
+    "LeaveRequest": {
+      "title": "Leave Request",
+      "description": "Leave request for students or staff",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "startDate", "endDate", "reason", "status", "createdAt"]
+    },
+    "TimeTable": {
+      "title": "Time Table",
+      "description": "Class or Exam Time Table",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["class", "exam"] },
+        "classId": { "type": "string" },
+        "title": { "type": "string" },
+        "fileUrl": { "type": "string", "description": "URL to the timetable file/image" },
+        "schedule": { "type": "object", "description": "Structured timetable data" },
+        "periodTimes": { "type": "object", "description": "Start and end times for periods" },
+        "totalPeriods": { "type": "number", "description": "Total number of periods" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["type", "classId", "title", "createdAt"]
+    }
+    "ScoreCard": {
+      "title": "Score Card",
+      "description": "Student Score Card for an Exam",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "examTitle": { "type": "string" },
+        "date": { "type": "string" },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "totalMarks": { "type": "number" },
+              "passingMarks": { "type": "number" },
+              "obtainedMarks": { "type": "number" },
+              "grade": { "type": "string" }
+            }
+          }
+        },
+        "totalMarks": { "type": "number" },
+        "obtainedMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "result": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["studentId", "examTitle", "date", "subjects", "totalMarks", "obtainedMarks", "percentage", "result", "teacherId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "User profiles" },
+    "/articles/{articleId}": { "schema": { "$ref": "#/entities/Article" }, "description": "Articles" },
+    "/homework/{homeworkId}": { "schema": { "$ref": "#/entities/Homework" }, "description": "Homework assignments" },
+    "/attendance/{attendanceId}": { "schema": { "$ref": "#/entities/Attendance" }, "description": "Attendance records" },
+    "/grades/{gradeId}": { "schema": { "$ref": "#/entities/Grade" }, "description": "Academic records" },
+    "/holidays/{holidayId}": { "schema": { "$ref": "#/entities/Holiday" }, "description": "School holidays" },
+    "/leaveRequests/{leaveId}": { "schema": { "$ref": "#/entities/LeaveRequest" }, "description": "Leave requests" },
+    "/timetables/{timetableId}": { "schema": { "$ref": "#/entities/TimeTable" }, "description": "Time tables" },
+    "/scorecards/{scoreCardId}": { "schema": { "$ref": "#/entities/ScoreCard" }, "description": "Student Score Cards" }
+  }
+}

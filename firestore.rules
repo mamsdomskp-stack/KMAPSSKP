@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+    
+    function isAdmin() {
+      return hasRole('admin') || 
+        (request.auth.token.email == "mamsdomskp@gmail.com" && request.auth.token.email_verified == true);
+    }
+    
+    function isHeadmaster() {
+      return hasRole('headmaster');
+    }
+    
+    function isStaff() {
+      return hasRole('staff');
+    }
+    
+    function isParent() {
+      return hasRole('parent');
+    }
+    
+    function isStudent() {
+      return hasRole('student');
+    }
+    
+    function canManageUsers() {
+      return isAdmin() || isHeadmaster();
+    }
+    
+    function canManageContent() {
+      return isAdmin() || isHeadmaster() || isStaff();
+    }
+    
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.email is string && data.email.size() > 0 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.role in ['admin', 'headmaster', 'staff', 'parent', 'student'] &&
+             data.createdAt is string &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 50)) &&
+             (!('gradeLevel' in data) || (data.gradeLevel is string && data.gradeLevel.size() <= 50));
+    }
+    
+    function isValidArticle(data) {
+      return data.keys().hasAll(['title', 'content', 'authorId', 'authorName', 'status', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() < 100000 &&
+             data.authorId is string && data.authorId.size() > 0 &&
+             data.authorName is string && data.authorName.size() > 0 &&
+             data.status in ['draft', 'published'] &&
+             data.createdAt is string;
+    }
+    
+    function isValidHomework(data) {
+      return data.keys().hasAll(['classId', 'subject', 'title', 'description', 'dueDate', 'teacherId', 'createdAt']) &&
+             data.classId is string && data.classId.size() > 0 && data.classId.size() < 50 &&
+             data.subject is string && data.subject.size() > 0 && data.subject.size() < 100 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.description is string && data.description.size() < 10000 &&
+             data.dueDate is string &&
+             data.teacherId is string &&
+             data.createdAt is string;
+    }
+    
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['date', 'classId', 'records', 'teacherId', 'createdAt']) &&
+             data.date is string &&
+             data.classId is string && data.classId.size() > 0 &&
+             data.records is map &&
+             data.teacherId is string &&
+             data.createdAt is string;
+    }
+    
+    function isValidGrade(data) {
+      return data.keys().hasAll(['studentId', 'subject', 'grade', 'date', 'teacherId', 'createdAt']) &&
+             data.studentId is string && data.studentId.size() > 0 &&
+             data.subject is string && data.subject.size() > 0 &&
+             data.grade is string && data.grade.size() > 0 &&
+             data.date is string &&
+             data.teacherId is string &&
+             data.createdAt is string &&
+             (!('comments' in data) || (data.comments is string && data.comments.size() <= 1000)) &&
+             (!('parentComments' in data) || (data.parentComments is string && data.parentComments.size() <= 1000));
+    }
+    
+    function isValidHoliday(data) {
+      return data.keys().hasAll(['title', 'date', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 &&
+             data.date is string &&
+             data.createdAt is string &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 1000));
+    }
+    
+    function isValidLeaveRequest(data) {
+      return data.keys().hasAll(['userId', 'startDate', 'endDate', 'reason', 'status', 'createdAt']) &&
+             data.userId is string && data.userId.size() > 0 &&
+             data.startDate is string &&
+             data.endDate is string &&
+             data.reason is string && data.reason.size() > 0 && data.reason.size() <= 1000 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt is string;
+    }
+    
+    function isValidTimeTable(data) {
+      return data.keys().hasAll(['type', 'classId', 'title', 'createdAt']) &&
+             data.type in ['class', 'exam'] &&
+             data.classId is string && data.classId.size() > 0 &&
+             data.title is string && data.title.size() > 0 &&
+             data.createdAt is string &&
+             (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() <= 1000)) &&
+             (!('schedule' in data) || data.schedule is map) &&
+             (!('periodTimes' in data) || data.periodTimes is map) &&
+             (!('totalPeriods' in data) || data.totalPeriods is number);
+    }
+    
+    function isValidScoreCard(data) {
+      return data.keys().hasAll(['studentId', 'examTitle', 'date', 'subjects', 'totalMarks', 'obtainedMarks', 'percentage', 'result', 'teacherId', 'createdAt']) &&
+             data.studentId is string && data.studentId.size() > 0 &&
+             data.examTitle is string && data.examTitle.size() > 0 &&
+             data.date is string && data.date.size() > 0 &&
+             data.subjects is list &&
+             data.totalMarks is number &&
+             data.obtainedMarks is number &&
+             data.percentage is number &&
+             data.result is string &&
+             data.teacherId is string &&
+             data.createdAt is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /users/{userId} {
+      allow read: if isOwner(userId) || canManageUsers() || canManageContent();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (canManageUsers() || (isOwner(userId) && request.resource.data.role == 'student') || (isOwner(userId) && request.auth.token.email == "mamsdomskp@gmail.com" && request.resource.data.role == 'admin'));
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (canManageUsers() || (isOwner(userId) && request.resource.data.role == resource.data.role));
+      allow delete: if canManageUsers();
+    }
+    
+    match /articles/{articleId} {
+      allow read: if isAuthenticated();
+      allow create: if canManageContent() && isValidArticle(request.resource.data) && request.resource.data.authorId == request.auth.uid;
+      allow update: if canManageContent() && isValidArticle(request.resource.data) && (isAdmin() || isHeadmaster() || resource.data.authorId == request.auth.uid);
+      allow delete: if canManageContent() && (isAdmin() || isHeadmaster() || resource.data.authorId == request.auth.uid);
+    }
+    
+    match /homework/{homeworkId} {
+      allow read: if isAuthenticated();
+      allow create: if canManageContent() && isValidHomework(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if canManageContent() && isValidHomework(request.resource.data) && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid);
+      allow delete: if canManageContent() && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid);
+    }
+    
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated();
+      allow create: if canManageContent() && isValidAttendance(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if canManageContent() && isValidAttendance(request.resource.data) && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid);
+      allow delete: if canManageContent() && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid);
+    }
+    
+    match /grades/{gradeId} {
+      allow read: if isAuthenticated() && (canManageContent() || resource.data.studentId == request.auth.uid || isParent());
+      allow create: if canManageContent() && isValidGrade(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidGrade(request.resource.data) && 
+        ((canManageContent() && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid)) || 
+         (isParent() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['parentComments'])));
+      allow delete: if canManageContent() && (isAdmin() || isHeadmaster() || resource.data.teacherId == request.auth.uid);
+    }
+    
+    match /holidays/{holidayId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isHeadmaster()) && isValidHoliday(request.resource.data);
+      allow update: if (isAdmin() || isHeadmaster()) && isValidHoliday(request.resource.data);
+      allow delete: if (isAdmin() || isHeadmaster());
+    }
+    
+    match /leaveRequests/{leaveId} {
+      allow read: if isAuthenticated() && ((isAdmin() || isHeadmaster()) || resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidLeaveRequest(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidLeaveRequest(request.resource.data) && 
+        ((isAdmin() || isHeadmaster()) || (resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['startDate', 'endDate', 'reason'])));
+      allow delete: if isAuthenticated() && ((isAdmin() || isHeadmaster()) || resource.data.userId == request.auth.uid);
+    }
+    
+    match /timetables/{timetableId} {
+      allow read: if isAuthenticated();
+      allow create: if canManageContent() && isValidTimeTable(request.resource.data);
+      allow update: if canManageContent() && isValidTimeTable(request.resource.data);
+      allow delete: if canManageContent();
+    }
+    match /scorecards/{scoreCardId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.studentId) || canManageContent());
+      allow create: if canManageContent() && isValidScoreCard(request.resource.data);
+      allow update: if canManageContent() && isValidScoreCard(request.resource.data);
+      allow delete: if canManageContent();
+    }
+  }
+}
